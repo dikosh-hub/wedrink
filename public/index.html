@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WeDrink — Warehouse Management</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Playfair Display (brand) + DM Mono (data) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap"
+    rel="stylesheet"
+  />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            emerald: {
+              50:  "#ecfdf5",
+              100: "#d1fae5",
+              200: "#a7f3d0",
+              400: "#34d399",
+              500: "#10b981",
+              600: "#059669",
+              700: "#047857",
+              800: "#065f46",
+              900: "#064e3b",
+              950: "#022c22",
+            },
+          },
+          fontFamily: {
+            display: ["Playfair Display", "serif"],
+            mono:    ["DM Mono", "monospace"],
+            sans:    ["DM Sans", "sans-serif"],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* ── Base ─────────────────────────────────────────────────── */
+    body {
+      background-color: #f9fafb;
+      font-family: "DM Sans", sans-serif;
+    }
+
+    /* ── Grain overlay for depth ──────────────────────────────── */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.03;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 200px 200px;
+    }
+
+    /* ── Sidebar ──────────────────────────────────────────────── */
+    #sidebar {
+      background: linear-gradient(160deg, #064e3b 0%, #047857 100%);
+    }
+
+    /* ── Animated underline for nav links ─────────────────────── */
+    .nav-link {
+      position: relative;
+      transition: color 0.2s;
+    }
+    .nav-link::after {
+      content: "";
+      position: absolute;
+      bottom: -2px;
+      left: 0;
+      width: 0;
+      height: 1px;
+      background: #a7f3d0;
+      transition: width 0.25s ease;
+    }
+    .nav-link:hover::after { width: 100%; }
+
+    /* ── Card shine on hover ──────────────────────────────────── */
+    .stat-card {
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .stat-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 30px rgba(6, 78, 59, 0.08);
+    }
+
+    /* ── Table row animations ─────────────────────────────────── */
+    tbody tr {
+      transition: background-color 0.15s;
+      animation: rowIn 0.3s ease both;
+    }
+    @keyframes rowIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0);   }
+    }
+
+    /* ── Low-stock pulse ──────────────────────────────────────── */
+    .low-stock-row {
+      background-color: #fef2f2 !important;
+    }
+    .low-stock-badge {
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.5; }
+    }
+
+    /* ── Toast notification ───────────────────────────────────── */
+    #toast {
+      transition: opacity 0.3s, transform 0.3s;
+    }
+    #toast.hidden-toast {
+      opacity: 0;
+      transform: translateY(20px);
+      pointer-events: none;
+    }
+
+    /* ── Form focus ring override ─────────────────────────────── */
+    input:focus, select:focus {
+      outline: none;
+      box-shadow: 0 0 0 2px #059669;
+    }
+
+    /* ── Page-load stagger ────────────────────────────────────── */
+    .fade-in { animation: fadeIn 0.5s ease both; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0);    }
+    }
+    .delay-1 { animation-delay: 0.08s; }
+    .delay-2 { animation-delay: 0.16s; }
+    .delay-3 { animation-delay: 0.24s; }
+  </style>
+</head>
+
+<body class="h-full relative z-10">
+<div class="flex h-screen overflow-hidden">
+
+  <!-- ══════════════════════════════════════════
+       SIDEBAR
+  ══════════════════════════════════════════════ -->
+  <aside id="sidebar" class="w-64 flex-shrink-0 flex flex-col py-8 px-6 text-white shadow-xl">
+
+    <!-- Brand -->
+    <div class="mb-10">
+      <p class="font-display text-2xl font-700 tracking-tight">WeDrink</p>
+      <p class="text-emerald-200 text-xs font-mono mt-0.5 tracking-widest uppercase">Warehouse · v1.0</p>
+    </div>
+
+    <!-- Nav -->
+    <nav class="space-y-1 flex-1">
+      <a href="#dashboard" onclick="showSection('dashboard')"
+         class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-white hover:bg-white/10 transition-colors">
+        <!-- icon -->
+        <svg class="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0h6"/>
+        </svg>
+        Dashboard
+      </a>
+      <a href="#log" onclick="showSection('log')"
+         class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-white hover:bg-white/10 transition-colors">
+        <svg class="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M12 4v16m8-8H4"/>
+        </svg>
+        Log Transaction
+      </a>
+    </nav>
+
+    <!-- Notification toggle -->
+    <div class="mt-auto border-t border-emerald-700 pt-5">
+      <button id="notifBtn" onclick="requestNotificationPermission()"
+              class="w-full flex items-center gap-2 text-xs text-emerald-200 hover:text-white transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0a3 3 0 11-6 0h6z"/>
+        </svg>
+        <span id="notifLabel">Enable Alerts</span>
+      </button>
+      <p class="text-emerald-300 text-xs mt-3 opacity-60">Low stock threshold: &lt; 5 units</p>
+    </div>
+  </aside>
+
+  <!-- ══════════════════════════════════════════
+       MAIN CONTENT
+  ══════════════════════════════════════════════ -->
+  <main class="flex-1 overflow-y-auto bg-gray-50 p-8">
+
+    <!-- ── Toast ─────────────────────────────────── -->
+    <div id="toast"
+         class="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-3.5
+                bg-white border border-gray-200 rounded-xl shadow-lg text-sm font-sans
+                hidden-toast max-w-sm">
+      <span id="toastIcon" class="text-lg">✓</span>
+      <span id="toastMsg"></span>
+    </div>
+
+    <!-- ══════════
+         DASHBOARD
+    ══════════════ -->
+    <section id="section-dashboard" class="fade-in">
+
+      <!-- Header -->
+      <div class="mb-8">
+        <h1 class="font-display text-3xl text-gray-900 font-semibold">Inventory Dashboard</h1>
+        <p class="text-gray-400 text-sm mt-1 font-mono">Live stock overview — aggregated from all transactions</p>
+      </div>
+
+      <!-- Stat Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+        <div class="stat-card bg-white rounded-2xl border border-gray-100 p-5 shadow-sm fade-in delay-1">
+          <p class="text-xs text-gray-400 uppercase tracking-widest font-mono mb-1">Total Items</p>
+          <p id="statTotalItems" class="font-display text-3xl text-gray-900">—</p>
+        </div>
+        <div class="stat-card bg-white rounded-2xl border border-gray-100 p-5 shadow-sm fade-in delay-2">
+          <p class="text-xs text-gray-400 uppercase tracking-widest font-mono mb-1">Low Stock</p>
+          <p id="statLowStock" class="font-display text-3xl text-red-500">—</p>
+        </div>
+        <div class="stat-card bg-white rounded-2xl border border-gray-100 p-5 shadow-sm fade-in delay-3">
+          <p class="text-xs text-gray-400 uppercase tracking-widest font-mono mb-1">Total Units</p>
+          <p id="statTotalUnits" class="font-display text-3xl text-emerald-700">—</p>
+        </div>
+      </div>
+
+      <!-- Inventory Table Card -->
+      <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden fade-in delay-3">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+          <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-widest font-mono">Current Stock</h2>
+          <button onclick="loadInventory()"
+                  class="flex items-center gap-1.5 text-xs text-emerald-700 hover:text-emerald-900 font-medium transition-colors">
+            <svg id="refreshIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0
+                       0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+            </svg>
+            Refresh
+          </button>
+        </div>
+
+        <!-- Loading state -->
+        <div id="tableLoading" class="flex items-center justify-center py-16 text-gray-300">
+          <svg class="animate-spin w-6 h-6 mr-2" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+            <path class="opacity-75" fill="currentColor"
+                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+          </svg>
+          <span class="font-mono text-sm">Fetching inventory…</span>
+        </div>
+
+        <!-- Error state -->
+        <div id="tableError" class="hidden px-6 py-10 text-center">
+          <p class="text-red-400 font-mono text-sm">⚠ Could not load inventory data.</p>
+          <p id="tableErrorMsg" class="text-gray-400 text-xs mt-1"></p>
+        </div>
+
+        <!-- Empty state -->
+        <div id="tableEmpty" class="hidden px-6 py-14 text-center">
+          <p class="text-gray-300 font-display text-2xl">No items logged yet.</p>
+          <p class="text-gray-400 text-xs font-mono mt-1">Add a transaction to get started.</p>
+        </div>
+
+        <!-- Table -->
+        <div id="tableWrapper" class="hidden overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="bg-gray-50 border-b border-gray-100">
+                <th class="text-left px-6 py-3 text-xs font-mono text-gray-400 uppercase tracking-widest">Item</th>
+                <th class="text-right px-6 py-3 text-xs font-mono text-gray-400 uppercase tracking-widest">Qty</th>
+                <th class="text-left px-6 py-3 text-xs font-mono text-gray-400 uppercase tracking-widest">Status</th>
+                <th class="text-right px-6 py-3 text-xs font-mono text-gray-400 uppercase tracking-widest">Last Updated</th>
+              </tr>
+            </thead>
+            <tbody id="inventoryBody" class="divide-y divide-gray-50"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════
+         LOG TRANSACTION
+    ══════════════════════ -->
+    <section id="section-log" class="hidden fade-in max-w-lg">
+
+      <div class="mb-8">
+        <h1 class="font-display text-3xl text-gray-900 font-semibold">Log Transaction</h1>
+        <p class="text-gray-400 text-sm mt-1 font-mono">Append a new Income or Expense entry to the stock log</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-7 space-y-5">
+
+        <!-- Item Name -->
+        <div>
+          <label class="block text-xs font-mono uppercase tracking-widest text-gray-400 mb-1.5">
+            Item Name
+          </label>
+          <input
+            id="itemName"
+            type="text"
+            placeholder="e.g. Arabica Beans"
+            class="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm text-gray-800
+                   placeholder-gray-300 transition-shadow bg-gray-50 font-sans"
+          />
+        </div>
+
+        <!-- Quantity -->
+        <div>
+          <label class="block text-xs font-mono uppercase tracking-widest text-gray-400 mb-1.5">
+            Quantity
+          </label>
+          <input
+            id="quantity"
+            type="number"
+            min="1"
+            placeholder="e.g. 50"
+            class="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm text-gray-800
+                   placeholder-gray-300 transition-shadow bg-gray-50 font-mono"
+          />
+        </div>
+
+        <!-- Transaction Type -->
+        <div>
+          <label class="block text-xs font-mono uppercase tracking-widest text-gray-400 mb-1.5">
+            Transaction Type
+          </label>
+          <select
+            id="transactionType"
+            class="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm text-gray-800
+                   transition-shadow bg-gray-50 font-sans appearance-none cursor-pointer"
+          >
+            <option value="Income">📥 Income</option>
+            <option value="Expense">📤 Expense</option>
+          </select>
+        </div>
+
+        <!-- Validation error -->
+        <p id="formError" class="hidden text-xs text-red-500 font-mono"></p>
+
+        <!-- Submit -->
+        <button
+          id="submitBtn"
+          onclick="submitTransaction()"
+          class="w-full bg-emerald-700 hover:bg-emerald-800 active:scale-95
+                 text-white font-semibold rounded-xl py-3 text-sm transition-all
+                 shadow-md shadow-emerald-900/20 flex items-center justify-center gap-2"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+          </svg>
+          Log Transaction
+        </button>
+
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
